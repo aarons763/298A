@@ -5,8 +5,6 @@
 
 ![The chip's VGA output: Engineering 5 at sunset, a goose ball, and pencil and pen paddles](assets/e5-screen.png)
 
-*The chip's actual output, rendered from the Verilog in simulation (shown at 2x).*
-
 This chip plays two-player Pong on any VGA monitor at 640 × 480, 60 frames per
 second. The background is the University of Waterloo's Engineering 5 building at
 sunset. The ball is a Canada goose, and the paddles are a pencil and a pen.
@@ -50,8 +48,11 @@ The project went through these stages, roughly in order:
    front view has only horizontal and vertical edges, which are cheap to draw, so
    the space went into building detail.
 7. **Gameplay.** We raised the top ball speed from 10 to 14 pixels per frame.
-8. **Final build.** The full chip build, Tiny Tapeout's precheck and the
-   gate-level tests all pass at **77.9% tile utilisation**.
+8. **Goose outline.** We added a white outline so the goose is easy to see. A
+   2-pixel version could not be wired up in the chip, so it was replaced by an
+   outline one goose-pixel thick, which needs far less logic.
+9. **Final build.** The full chip build, Tiny Tapeout's precheck and the
+   gate-level tests all pass at **78.8% tile utilisation**.
 
 ---
 
@@ -63,13 +64,13 @@ The project went through these stages, roughly in order:
 | Clock | 25.175 MHz (the standard VGA pixel clock) |
 | Video | VGA 640 × 480 at 59.94 Hz, 64 colours (2 bits each of red, green, blue) |
 | Players | 2, with up/down buttons each and a shared serve button |
-| Ball | 8 × 8 px for collisions, drawn as a 24 × 24 px Canada goose |
+| Ball | 8 × 8 px for collisions, drawn as a 24 × 24 px Canada goose with a white outline |
 | Paddles | 8 × 64 px, drawn as a yellow pencil (left) and a blue pen (right) |
 | Ball speed | 4, 6, 8, 10, 12 then 14 px per frame, rising every 3 paddle hits |
 | Bounce angles | 10° to 45° in 5° steps, set by where the ball hits the paddle |
 | Scores | 0–15 per player (wraps), on the bidirectional pins |
 | Memory | 100 flip-flops; no frame buffer |
-| Routed utilisation | **77.889%** of the tile (GitHub `gds` run #25) |
+| Routed utilisation | **78.785%** of the tile (GitHub `gds` run #35) |
 
 ## Pins
 
@@ -106,7 +107,7 @@ centre, the scores clear, and the goose waits in the middle of the screen.
 
 **2. Serve.** Press **Serve**. The goose flies toward player 2 (the pen) at 25°,
 at the starting speed of 4 px per frame. This picture shows its position every
-4 frames after the serve.
+6 frames after the serve.
 
 ![After a serve: the goose flies down and to the right toward the pen](assets/serve.png)
 
@@ -118,9 +119,6 @@ back.
 - The goose turns around to face the way it's flying.
 
 ![A bounce off the pen, zoomed in 3x: the goose comes in from the left, hits the pen and flies back](assets/bounce.png)
-
-*Zoomed in on the pen: the goose arrives, bounces off the pen, turns around and
-heads back left.*
 
 **4. Point.** When the goose gets past a paddle, the other player scores. The
 goose returns to the centre and waits for the next serve, and the speed resets.
@@ -143,7 +141,7 @@ flowchart LR
   SYNC["pong_vga_sync<br/>pixel and line counters<br/>hsync, vsync, visible, frame_end"]
   FB["frame_buttons<br/>5 flip-flops<br/>sampled at line 480"]
   GAME["pong_game<br/>63 state flip-flops<br/>ball, paddles, scores,<br/>direction, hits, angle<br/>updated once per frame"]
-  REND["pong_render<br/>colour of the current pixel:<br/>goose, pencil and pen,<br/>E5 building, sunset sky"]
+  REND["pong_render<br/>colour of the current pixel:<br/>goose and its outline,<br/>pencil and pen, E5 building, sunset sky"]
   OUT["Output register<br/>8 flip-flops<br/>RGB + syncs, same clock"]
 
   subgraph pins_out [Outputs]
@@ -238,9 +236,6 @@ therefore the same at every angle, to within 0.05 px.
 
 ![The slowest and fastest speeds compared over 10 frames each](assets/speed.png)
 
-*Ten frames at the slowest speed (top) and at the top speed after 15 hits
-(bottom).*
-
 ### 4. Renderer (`pong_render` in `src/project.v`)
 
 For every pixel, the renderer decides a colour by checking layers from front to
@@ -250,15 +245,20 @@ back and taking the first one that covers that pixel:
    per pixel: black, white, grey, or see-through). Each picture pixel is drawn as
    3 × 3 screen pixels, so the goose is 24 × 24, centred on the 8 × 8 ball. It's
    mirrored when the ball moves left, so it always faces where it's flying.
-2. **Pencil and pen (the paddles).** Drawn row by row inside the 8 × 64 paddle
+2. **Goose outline.** A white edge, one picture pixel (3 screen pixels) thick,
+   around the goose so it stands out from the busy building. A second 10 × 10
+   on/off picture marks the empty squares that touch the goose, across, down or
+   diagonally. It is looked up the same way as the goose, once per pixel.
+3. **Pencil and pen (the paddles).** Drawn row by row inside the 8 × 64 paddle
    box. The pencil has a pink eraser, metal band, three-shade yellow body, wood
    cone and graphite point. The pen has a cap, white band, blue body and tip.
 
    ![The goose facing each way, the pencil and the pen, enlarged](assets/sprites.png)
-3. **End walls.** Black with a UW gold stripe.
-4. **Ground.** Sidewalk, stairs (step lines, three handrails, concrete side walls,
+
+4. **End walls.** Black with a UW gold stripe.
+5. **Ground.** Sidewalk, stairs (step lines, three handrails, concrete side walls,
    a landing), the walkway, a black fence and grass.
-5. **Building:**
+6. **Building:**
    - the rooftop mechanical level, with louvres and a glass centre
    - white corner edges and top line
    - the two-storey atrium, with its white column, floor slabs, balcony rail and
@@ -270,8 +270,8 @@ back and taking the first one that covers that pixel:
    - eight floors of **folded panels**. Each 64 × 32 panel is split into four
      faces that meet at its centre: top darkest, left mid grey, right light grey,
      bottom white. This is the folded look of the real building's facade.
-6. **Clouds.** Scalloped shapes built from round puffs, lit pink.
-7. **Sunset sky.** Dusky purple at the top, through pink and salmon, to orange.
+7. **Clouds.** Scalloped shapes built from round puffs, lit pink.
+8. **Sunset sky.** Dusky purple at the top, through pink and salmon, to orange.
 
 **Making the drawing small.** Seen straight on, every edge is horizontal or
 vertical and sits on an 8, 16 or 32 pixel grid. Most checks are therefore short
@@ -285,9 +285,6 @@ This is called ordered dithering, and from a normal distance the eye blends them
 
 ![One facade panel and a strip of the sky, enlarged to show the checkerboard shades](assets/details.png)
 
-*Left: one facade panel, enlarged 6x. The two checkerboard faces are dithered
-greys. Right: the sky, where each band blends into the next with dithering.*
-
 ### 5. Output stage
 
 The 6 colour bits and both syncs are stored in one 8-bit register on the same
@@ -298,12 +295,12 @@ clock after the counters.
 
 ## Physical design results
 
-Results from GitHub Actions, `gds` workflow run #25 (commit `f345ef6`):
+Results from GitHub Actions, `gds` workflow run #35 (commit `9b1d68e`):
 
 | Check | Result |
 |---|---|
-| Chip build (LibreLane, `ttgf26a`) | ✅ passed. 77.889% utilisation, 1,856 cells, 100 flip-flops, 75,095 µm of wire |
-| Tiny Tapeout precheck (12 checks, including GF180 DRC, antenna, pins, power) | ✅ all passed |
+| Chip build (LibreLane, `ttgf26a`) | ✅ passed. 78.785% utilisation, 1,889 cells, 100 flip-flops, 107,800 µm of wire |
+| Tiny Tapeout precheck (13 checks, including GF180 DRC, antenna, pins, power) | ✅ all passed |
 | Gate-level test (the cocotb tests run on the real gates) | ✅ passed |
 | `test`, `docs` and `transistors` workflows | ✅ passed |
 | `viewer` (publishes the 3D layout viewer page) | ✅ passed |
@@ -323,9 +320,10 @@ from the `GDS_logs` artifact of the latest run.
 
 ### Tests
 
-The cocotb tests (`test/`) run on GitHub on every push, first on the Verilog and
-then again on the real gates after the chip build. The directed game tests and the
-pixel checker (`sim/`) are run with Icarus Verilog and Verilator.
+On every push, GitHub's `test` workflow runs the cocotb tests `test_vga_sync` and
+`test_frame_buttons`, the directed game tests and the pixel checker. The cocotb
+tests run again on the real gates after the chip build. `test_screen` is run
+locally.
 
 | Test | Where | What it checks | Result |
 |---|---|---|---|
@@ -337,7 +335,7 @@ pixel checker (`sim/`) are run with Icarus Verilog and Verilator.
 | `test_frame_button_capture` | `test/test_frame_buttons.py` | Buttons are captured at line 480 only, the game changes only at frame end, reset clears within 3 clocks | ✅ |
 | `test_paddles_move_on_screen` | `test/test_screen.py` | On the real pins, holding buttons moves the pencil and pen by exactly 12 px in one frame | ✅ |
 | Directed game tests | `sim/tb_features.v` | All 192 speed × angle × direction steps against its own sin/cos, sub-pixel travel, 142 paddle contact points on both sides, the hit and speed limits, swept collisions, wall reflection, scoring and serve | ✅ |
-| Pixel reference | `sim/tb.cpp` + `sim/run.sh` (Verilator) | Runs the whole chip and compares **every pixel, sync and score** with a C++ model. The model is written separately from the Verilog and covers the game physics (using its own sin/cos) and the full E5 picture. Rally (1,600 frames) and random-button (800 frames) runs. | ✅ 0 mismatches |
+| Pixel reference | `sim/tb.cpp` + `sim/run.sh` (Verilator) | Runs the whole chip and compares **every pixel, sync and score** with a C++ model. The model is written separately from the Verilog and covers the game physics (using its own sin/cos) and the full E5 picture, including the goose outline. Rally (1,600 frames) and random-button (800 frames) runs. | ✅ 0 mismatches |
 | Gate-level | `gds` → `gl_test` | The cocotb tests on the real gate-level netlist | ✅ |
 
 ### VGA Playground
