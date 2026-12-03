@@ -296,37 +296,23 @@ module pong_render (
                        (goose_px==2'd2) ? 6'b11_11_11 : 6'b01_01_01;
 
   // ---------------------------------------------------- the goose's outline
-  // A 2 px white edge around the goose so it stands out from the building.
-  // A pixel is on the edge if it is not goose but a goose pixel is within
-  // 2 px of it, across, down or diagonally. Each art pixel is 3x3, so those
-  // neighbours fall in at most 3 art cells across and 3 down: 9 look-ups
-  // into a 1-bit copy of the art are enough.
-  localparam [63:0] GMASK=64'h283c7e3f2040c0c0;  // bit row*8+col = goose
-  wire [9:0] ox=bx+10'd11;                         // 0..29: goose plus 3 px each side
-  wire [8:0] oy=by+9'd11;
-  wire outline_box=(ox<10'd30)&&(oy<9'd30);
-  wire [8:0] mx=ox[4:0]*9'd11;                    // x*11/32 = x/3 for 0..29
-  wire [8:0] my=oy[4:0]*9'd11;
-  wire [3:0] qx=mx[8:5], qy=my[8:5];
-  wire [4:0] rx5=ox[4:0]-{qx,1'b0}-{1'b0,qx};      // ox%3 (0..2)
-  wire [4:0] ry5=oy[4:0]-{qy,1'b0}-{1'b0,qy};
-  wire [1:0] rx=rx5[1:0], ry=ry5[1:0];
-  function gm;                                     // is art cell (ky,kx) goose?
-    input [3:0] ky,kx;                             // out of 0..7 means empty
-    input d;
-    gm=(ky<4'd8)&&(kx<4'd8)&&GMASK[{ky[2:0],d?kx[2:0]:~kx[2:0]}];
+  // A white edge one art pixel (3 screen px) thick around the goose, so it
+  // stands out from the building. GOUTLINE is a second copy of the art,
+  // 10x10 with a 1-cell border, marking the empty cells that touch the goose
+  // (across, down or diagonally). It is looked up the same way as the goose,
+  // with one look-up per pixel, which keeps it small and easy to route.
+  localparam [159:0] GOUTLINE=160'hf800ac01860103018101bf03600240024003c0; // bit row*16+col
+  wire [9:0] obx=bx+10'd11;                       // 0..29: goose plus one cell each side
+  wire [8:0] oby=by+9'd11;
+  wire outline_box=(obx<10'd30)&&(oby<9'd30);
+  function [3:0] third10;                         // n/3 for n = 0..29
+    input [4:0] n;
+    third10=(n<5'd15)?{1'b0,third(n)}:
+            (n<5'd18)?4'd5:(n<5'd21)?4'd6:(n<5'd24)?4'd7:(n<5'd27)?4'd8:4'd9;
   endfunction
-  // Art cells left / here / right of this pixel (the art starts at cell 1).
-  wire [3:0] kx0=qx-4'd2, kx1=qx-4'd1, kx2=qx;
-  wire [3:0] ky0=qy-4'd2, ky1=qy-4'd1, ky2=qy;
-  wire [8:0] near={gm(ky2,kx2,dx),gm(ky2,kx1,dx),gm(ky2,kx0,dx),
-                   gm(ky1,kx2,dx),gm(ky1,kx1,dx),gm(ky1,kx0,dx),
-                   gm(ky0,kx2,dx),gm(ky0,kx1,dx),gm(ky0,kx0,dx)};
-  // The cell to the left is within 2 px unless this pixel is the last of its
-  // cell (rx=2); the one to the right unless it is the first (rx=0).
-  wire [2:0] inx={rx!=2'd0,1'b1,rx!=2'd2}, iny={ry!=2'd0,1'b1,ry!=2'd2};
-  wire [8:0] reach={{3{iny[2]}}&inx,{3{iny[1]}}&inx,{3{iny[0]}}&inx};
-  wire outline=outline_box&&(|(near&reach));
+  wire [3:0] ocx0=third10(obx[4:0]);
+  wire [3:0] ocx=dx?ocx0:4'd9-ocx0;               // face the way it flies
+  wire outline=outline_box&&GOUTLINE[{third10(oby[4:0]),ocx}];
 
   // ----------------------------------------------- the pencil and the pen
   // Same 8x64 box as the paddle. Rows: 0-5 eraser / cap, 6-9 metal band,
@@ -482,5 +468,5 @@ module pong_render (
     else if (paddle&&(pencil_rgb!=6'd0))  {R,G,B}=pencil_rgb;
     else                                  {R,G,B}=scene;
   end
-  wire _unused=&{pd[8:6],mx[4:0],my[4:0],rx5[4:2],ry5[4:2],1'b0};
+  wire _unused=&{pd[8:6],1'b0};
 endmodule
