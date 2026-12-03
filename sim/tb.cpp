@@ -56,6 +56,15 @@ struct Model {
       if(ch=='W')return c6(0b111111);
       if(ch=='B')return c6(0b010101);
     }
+    // 2 px white outline: any goose pixel within 2 px (incl. diagonals)
+    auto is_goose=[&](int gx_,int gy_){
+      if(gx_<0||gx_>=24||gy_<0||gy_>=24) return false;
+      return goose_art[gy_/3][dx ? gx_/3 : 7-gx_/3]!='.';
+    };
+    int ox=(bx+11)&1023, oy=(by+11)&511;
+    if(ox<30 && oy<30)
+      for(int ddy=-2;ddy<=2;ddy++) for(int ddx=-2;ddx<=2;ddx++)
+        if(is_goose(ox-3+ddx,oy-3+ddy)) return c6(0b111111);
     // pencil (left, yellow) and pen (right, blue) in the paddle boxes
     int py=x>=512 ? p2 : p1;
     int pd=((y&511)-py)&511;
